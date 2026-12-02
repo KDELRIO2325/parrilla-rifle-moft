@@ -407,7 +407,10 @@ function tallasHoja(A,hdr,tallas){const H=A[hdr]||[];let t=-1,cr=-1;
  for(let r=hdr-1;r>=Math.max(0,hdr-10)&&cr<0;r--){const c=(A[r]||[]).findIndex(v=>normEnc(v)=="CURVAS");if(c>=0){cr=r;t=c;}}
  if(cr<0)for(let c=0;c<H.length;c++)if(normEnc(H[c])=="TALLAS"&&RX_TALLA.test(normEnc(H[c+1]))){t=c;break;}
  if(t<0)return[];
- const out=[];for(let c=t+1;c<H.length&&RX_TALLA.test(normEnc(H[c]));c++){
+ /* sigue mientras el encabezado sea de talla; un encabezado VACÍO no corta si la fila "Curvas" tiene etiqueta
+    (en Rifle 2026 COL 4 la columna XXL no tiene encabezado) */
+ const sigue=c=>{const h=normEnc(H[c]);return RX_TALLA.test(h)||(!h&&cr>=0&&!!limpio(A[cr][c]));};
+ const out=[];for(let c=t+1;c<H.length&&sigue(c);c++){
   const lab=limpio(cr>=0?A[cr][c]:H[c]);if(!lab||lab==".")continue;
   let i=tallas.indexOf(lab);if(i<0){tallas.push(lab);i=tallas.length-1;}out.push({c,i});}
  return out;}
