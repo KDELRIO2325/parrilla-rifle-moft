@@ -396,14 +396,17 @@ function parsearLibro(wb){
   hojas.push(name+": "+n+" filas");});
  filas.forEach(f=>{const c=f[13];while(c.length<tallas.length)c.push(0);});   /* todas las curvas con el mismo largo */
  return {filas,hojas,tallas};}
-/* Curva de tallas. Columnas de talla = las que siguen a "TALLAS" con encabezado corto (S, M, XL, "." o XS/6/.).
-   Etiqueta = la fila "Curvas" encima del encabezado (fila 5, 11 o 12 según la hoja); si no existe (Moft), el
-   mismo encabezado. Columnas con etiqueta "." o vacía no se usan. Igual a Tallas-Hoja en sync_parrillas.ps1 */
+/* Curva de tallas. Rifle: las tallas son las columnas a la DERECHA de la celda "Curvas" (fila 5, 11 o 12
+   según la hoja, encima del encabezado) y su etiqueta es el valor de esa fila (T0. XS 2 26, T1. S 4 28…).
+   No depende del nombre de la columna anterior (en 2027 pasó de TALLAS a COSTO TOTAL).
+   Moft (sin fila "Curvas"): las columnas que siguen a "TALLAS", con su propio encabezado (XS/6/.…).
+   Solo se toman columnas con encabezado corto (S, M, XL, ".", XS/6/.); etiqueta "." o vacía no se usa.
+   Igual a Tallas-Hoja en sync_parrillas.ps1 */
 const RX_TALLA=/^(\.|[A-Z]{1,3}|[A-Z]{1,3}\/[A-Z0-9.]*\/[A-Z0-9.]*)$/;
-function tallasHoja(A,hdr,tallas){const H=A[hdr]||[];let t=-1;
- for(let c=0;c<H.length;c++)if(normEnc(H[c])=="TALLAS"&&RX_TALLA.test(normEnc(H[c+1]))){t=c;break;}
+function tallasHoja(A,hdr,tallas){const H=A[hdr]||[];let t=-1,cr=-1;
+ for(let r=hdr-1;r>=Math.max(0,hdr-10)&&cr<0;r--){const c=(A[r]||[]).findIndex(v=>normEnc(v)=="CURVAS");if(c>=0){cr=r;t=c;}}
+ if(cr<0)for(let c=0;c<H.length;c++)if(normEnc(H[c])=="TALLAS"&&RX_TALLA.test(normEnc(H[c+1]))){t=c;break;}
  if(t<0)return[];
- let cr=-1;for(let r=hdr-1;r>=Math.max(0,hdr-10)&&cr<0;r--)if((A[r]||[]).some(v=>normEnc(v)=="CURVAS"))cr=r;
  const out=[];for(let c=t+1;c<H.length&&RX_TALLA.test(normEnc(H[c]));c++){
   const lab=limpio(cr>=0?A[cr][c]:H[c]);if(!lab||lab==".")continue;
   let i=tallas.indexOf(lab);if(i<0){tallas.push(lab);i=tallas.length-1;}out.push({c,i});}
@@ -634,7 +637,10 @@ function ordenDetalle(R){return [...R].sort((a,b)=>cmpTxt(a[I.marca],b[I.marca])
  cmpTxt(a[I.col],b[I.col])||paqKey(a[I.paq])-paqKey(b[I.paq])||cmpTxt(a[I.paq],b[I.paq])||
  cmpTxt(a[I.cat],b[I.cat])||cmpTxt(a[I.ref],b[I.ref])||cmpTxt(a[I.can],b[I.can]));}
 /* Curvas: etiquetas de talla de las parrillas presentes en R (sin repetir) y unidades de una fila por etiqueta */
-function tallasDe(R){const out=[];[...new Set(R.map(r=>r[I.marca]+"|"+r[I.anio]))].forEach(k=>(S.TAL[k]||[]).forEach(t=>{if(!out.includes(t))out.push(t);}));return out;}
+function tallasDe(R){const out=[];[...new Set(R.map(r=>r[I.marca]+"|"+r[I.anio]))].forEach(k=>(S.TAL[k]||[]).forEach(t=>{if(!out.includes(t))out.push(t);}));
+ /* T0, T1… en orden numérico aunque vengan de parrillas distintas (2027 agregó T0. XS); las demás (Moft) después */
+ const n=t=>{const m=String(t).match(/^T(\d+)\./);return m?+m[1]:null;};
+ return [...out.filter(t=>n(t)!=null).sort((a,b)=>n(a)-n(b)),...out.filter(t=>n(t)==null)];}
 const curva=(r,t)=>{const L=S.TAL[r[I.marca]+"|"+r[I.anio]]||[];const i=L.indexOf(t);return i<0?0:(+(r[I.cur]||[])[i]||0);};
 const sumaCurva=r=>(r[I.cur]||[]).reduce((s,v)=>s+(+v||0),0);
 $("bCur").onclick=()=>{S.verCurvas=!S.verCurvas;$("bCur").classList.toggle("on",S.verCurvas);render();
